@@ -103,11 +103,13 @@ export function getProximityFeedback(words, wordToGroupMap) {
 
 const SECRET_FEEDBACK = "Secret set!";
 
-// The first line's non-breaking space keeps "new guess." together when it wraps.
 const REPEAT_GUESS_MESSAGES = [
-  "You've already tried this. Submit a new guess.",
-  "Déjà vu. Try a different four.",
-  "Something's familiar about that combo… Try again!",
+  "That’s a bit of a combo-omerang. Switch things up!",
+  "Been there, played that. Next!",
+  "Same four, same score. Try a new combo!",
+  "Déjà do-over! This time, surprise me!",
+  "I can’t accept repetition. I can’t accept repetition.",
+  "It seems to me I’ve seen that set before.",
 ];
 
 function resetRepeatMessages(state) {
@@ -115,19 +117,15 @@ function resetRepeatMessages(state) {
 }
 
 /**
- * First pass through the messages is in written order; each later pass is a
+ * Deals the messages like a shuffled deck: every line once per pass, then a
  * fresh shuffle that never opens on the line just shown.
  */
 function nextRepeatGuessMessage(state) {
   const rotation = state.repeatMessages;
   if (!rotation.queue.length) {
-    if (rotation.last == null) {
-      rotation.queue = [...REPEAT_GUESS_MESSAGES];
-    } else {
-      do {
-        rotation.queue = shuffle(REPEAT_GUESS_MESSAGES);
-      } while (rotation.queue[0] === rotation.last);
-    }
+    do {
+      rotation.queue = shuffle(REPEAT_GUESS_MESSAGES);
+    } while (rotation.last != null && rotation.queue[0] === rotation.last);
   }
   rotation.last = rotation.queue.shift();
   return rotation.last;
