@@ -72,7 +72,7 @@ import { openPuzzlePicker } from "./puzzlePicker.js";
 import { initPuzzleCompose } from "./puzzleCompose.js";
 import { createEmptyPuzzle } from "./puzzleComposeTemplate.js";
 import { promptEditPassword } from "./auth.js";
-import { initPageLogo, applyLogoSwatches } from "./logoSwatches.js";
+import { initPageLogo, syncPageLogo } from "./logoSwatches.js";
 import { applyPlayTheme, applyNeutralPlayTheme } from "./playTheme.js";
 import { isDesignDebug } from "./designDebug.js";
 import { bindDarkModeSwitch, initColorScheme, onColorSchemeChange } from "./colorScheme.js";
@@ -289,7 +289,7 @@ function initializePage(state, session, catalog) {
     initGameState(state);
     setDisplayText(dom.puzzleTitleEl, puzzle.title ?? "");
     setDisplayText(dom.vignetteEl, puzzle.vignette ?? "");
-    applyLogoSwatches(puzzle.groups);
+    void syncPageLogo(puzzle);
     applyPlayTheme(puzzle);
     syncGlossaryCta(puzzle);
     renderPaletteChips();
@@ -403,7 +403,7 @@ function initializePage(state, session, catalog) {
     },
     onComposeChange: () => {
       renderPaletteChips();
-      applyLogoSwatches(state.activePuzzle.groups);
+      void syncPageLogo(state.activePuzzle);
     },
     getPublishBaseline: () => {
       const id = state.activePuzzle?.id?.trim();
@@ -451,8 +451,8 @@ function initializePage(state, session, catalog) {
   }
 
   onColorSchemeChange((scheme) => {
-    if (state.activePuzzle?.groups) {
-      applyLogoSwatches(state.activePuzzle.groups);
+    if (state.activePuzzle) {
+      void syncPageLogo(state.activePuzzle);
     }
     if (state.activePuzzle) {
       applyPlayTheme(state.activePuzzle, scheme);

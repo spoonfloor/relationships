@@ -1,12 +1,31 @@
 import { resolveGroupColors } from "./groupColors.js";
 import { resolveLogoSwatchFill } from "./colorSample.js";
+import { getPlayableSecret } from "./puzzleSchema.js";
+
+/**
+ * Header logo files. The secret-set lockup adds a gray #swatch-secret segment
+ * (with an embedded 🤫) that paintLogoSwatches never colors.
+ */
+const LOGO_HREFS = {
+  standard: "./logo.svg",
+  secret: "./logo-secret-set.svg",
+};
+
+/** @type {Map<string, Promise<string>>} */
+const logoMarkupCache = new Map();
+
+/** @type {keyof typeof LOGO_HREFS | null} */
+let shownVariant = null;
+
+/** Bumped on every sync so a slow fetch can't overwrite a newer puzzle's logo. */
+let syncToken = 0;
 
 /** @type {Promise<void> | null} */
 let initPromise = null;
 
 export function initPageLogo() {
   if (!initPromise) {
-    initPromise = loadPageLogo();
+    initPromise = showPageLogo("standard");
   }
   return initPromise;
 }
@@ -43,22 +62,45 @@ function lockSvgToFileSize(svg) {
   svg.style.maxWidth = "none";
 }
 
-async function loadPageLogo() {
-  const container = document.querySelector(".page-logo");
-  if (!container) return;
-
-  const res = await fetch("./logo.svg", { cache: "no-store" });
-  if (!res.ok) {
-    throw new Error(`Failed to load logo.svg: ${res.status} ${res.statusText}`);
+/** @param {keyof typeof LOGO_HREFS} variant */
+function fetchLogoMarkup(variant) {
+  let pending = logoMarkupCache.get(variant);
+  if (!pending) {
+    const href = LOGO_HREFS[variant];
+    pending = fetch(href, { cache: "no-store" }).then(async (res) => {
+      if (!res.ok) {
+        throw new Error(`Failed to load ${href}: ${res.status} ${res.statusText}`);
+      }
+      return res.text();
+    });
+    pending.catch(() => logoMarkupCache.delete(variant));
+    logoMarkupCache.set(variant, pending);
   }
+  return pending;
+}
 
-  container.innerHTML = await res.text();
+/**
+ * @param {keyof typeof LOGO_HREFS} variant
+ * @param {number} [token] when given, skip the swap if a newer sync started
+ * @returns {Promise<boolean>} whether the container now shows this variant
+ */
+async function showPageLogo(variant, token) {
+  const container = document.querySelector(".page-logo");
+  if (!container) return false;
+  if (shownVariant === variant) return true;
+
+  const markup = await fetchLogoMarkup(variant);
+  if (token !== undefined && token !== syncToken) return false;
+
+  container.innerHTML = markup;
+  shownVariant = variant;
   const svg = container.querySelector("svg");
   if (svg instanceof SVGSVGElement) {
     svg.classList.add("page-logo__img");
     svg.setAttribute("aria-hidden", "true");
     lockSvgToFileSize(svg);
   }
+  return true;
 }
 
 /**
@@ -115,8 +157,14 @@ export function paintLogoSwatches(root, groups, { surface = "canvas", surfaceEle
 }
 
 /**
- * @param {Array<{ colors?: { text?: string, bg?: string } }> | null | undefined} groups
+ * Show the header logo that fits the puzzle (secret-set lockup when it has a
+ * playable secret) and paint its four group swatches.
+ * @param {{ groups?: Array<{ colors?: { text?: string, bg?: string } }> } | null | undefined} puzzle
  */
-export function applyLogoSwatches(groups) {
-  paintLogoSwatches(document.querySelector(".page-logo svg"), groups);
+export async function syncPageLogo(puzzle) {
+  const token = ++syncToken;
+  const variant = puzzle && getPlayableSecret(puzzle) ? "secret" : "standard";
+  if (!(await showPageLogo(variant, token))) return;
+  if (token !== syncToken) return;
+  paintLogoSwatches(document.querySelector(".page-logo svg"), puzzle?.groups);
 }
