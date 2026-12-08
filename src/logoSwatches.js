@@ -99,8 +99,48 @@ async function showPageLogo(variant, token) {
     svg.classList.add("page-logo__img");
     svg.setAttribute("aria-hidden", "true");
     lockSvgToFileSize(svg);
+    addSecretInfoButton(svg);
   }
   return true;
+}
+
+/** Hit-area padding around the 🤫, in viewBox units; stays inside #swatch-secret. */
+const SECRET_HIT_PAD = { x: 9, y: 3 };
+
+/**
+ * Lay a transparent button over the secret-set logo’s 🤫 so it can explain the
+ * concept. Placed in viewBox percentages from the image’s own attributes, so it
+ * needs no layout and tracks the logo at any rendered size. main.js handles the
+ * click (delegated on .page-logo).
+ * @param {SVGSVGElement} svg
+ */
+function addSecretInfoButton(svg) {
+  const emoji = svg.querySelector("#secret-emoji");
+  const box = svg.viewBox.baseVal;
+  if (!(emoji instanceof SVGImageElement) || !box || box.width <= 0 || box.height <= 0) {
+    return;
+  }
+
+  const x = emoji.x.baseVal.value - SECRET_HIT_PAD.x;
+  const y = emoji.y.baseVal.value - SECRET_HIT_PAD.y;
+  const width = emoji.width.baseVal.value + 2 * SECRET_HIT_PAD.x;
+  const height = emoji.height.baseVal.value + 2 * SECRET_HIT_PAD.y;
+  const pct = (value, span) => `${(value / span) * 100}%`;
+
+  const frame = document.createElement("span");
+  frame.className = "page-logo__frame";
+  svg.replaceWith(frame);
+  frame.appendChild(svg);
+
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "page-logo__secret-btn";
+  button.setAttribute("aria-label", "What’s the secret set?");
+  button.style.left = pct(x - box.x, box.width);
+  button.style.top = pct(y - box.y, box.height);
+  button.style.width = pct(width, box.width);
+  button.style.height = pct(height, box.height);
+  frame.appendChild(button);
 }
 
 /**
