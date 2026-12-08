@@ -617,6 +617,21 @@ function initializePage(state, session, catalog) {
     });
   }
 
+  function openSecretSetInfoModal() {
+    openModal({
+      title: "Psst…",
+      content:
+        "This puzzle has a secret. Four of the words also make a fifth group. Finding it costs you a guess and doesn’t solve anything. It’s just for bragging rights. 🤩",
+      actions: [{ label: "Got it", variant: "primary" }],
+    });
+  }
+
+  document.querySelector(".page-logo")?.addEventListener("click", (event) => {
+    if (event.target instanceof Element && event.target.closest(".page-logo__secret-btn")) {
+      openSecretSetInfoModal();
+    }
+  });
+
   dom.submitBtn.addEventListener("click", () => {
     if (!canSubmitSelection(state)) return;
     handleGameAction(submitSelection(state));

@@ -542,6 +542,28 @@ button::-moz-focus-inner {
   display: block;
 }
 
+.page-logo__frame {
+  position: relative;
+  flex: none;
+  display: block;
+}
+
+.page-logo__secret-btn {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+
+/* The global button reset drops outlines; this button has nothing else to show focus. */
+.page-logo__secret-btn:focus-visible {
+  outline: 2px solid var(--text-color);
+  outline-offset: 2px;
+}
+
 [data-color-scheme='dark'] .page-logo #text path {
   fill: #fff;
 }
