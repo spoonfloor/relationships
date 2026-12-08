@@ -64,16 +64,23 @@ export const LOGO_SWATCH_OVERLAY_PERCENT = 5;
 
 /**
  * Logo swatch fill: poem bg, with a light overlay when it blends into the page surface.
- * Light surfaces → 5% black; dark surfaces → 5% white (for future dark mode).
+ * Light surfaces → 5% black; dark surfaces → 5% white.
+ * Pass `surfaceHex` when the logo is drawn somewhere other than the live page
+ * (e.g. the share PNG’s fixed background); otherwise the surface token is read.
  * @param {string} hex
- * @param {{ surface?: ColorSampleSurface, surfaceElement?: Element }} [options]
+ * @param {{ surface?: ColorSampleSurface, surfaceElement?: Element, surfaceHex?: string }} [options]
  */
-export function resolveLogoSwatchFill(hex, { surface = "canvas", surfaceElement } = {}) {
+export function resolveLogoSwatchFill(
+  hex,
+  { surface = "canvas", surfaceElement, surfaceHex: explicitSurfaceHex } = {},
+) {
   const normalized = normalizeHex(hex);
-  if (!sampleNeedsSeparation(normalized, surface, surfaceElement)) {
+  const surfaceHex = explicitSurfaceHex
+    ? normalizeHex(explicitSurfaceHex)
+    : readSurfaceHex(surface, surfaceElement);
+  if (!sampleNeedsSeparationAgainst(normalized, surfaceHex)) {
     return normalized;
   }
-  const surfaceHex = readSurfaceHex(surface, surfaceElement);
   const overlay = relativeLuminance(surfaceHex) < 0.5 ? "#FFFFFF" : "#000000";
   return mixHex(normalized, overlay, LOGO_SWATCH_OVERLAY_PERCENT);
 }

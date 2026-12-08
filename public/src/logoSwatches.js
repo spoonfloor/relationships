@@ -127,15 +127,21 @@ export function swatchElementsForIndex(root, index) {
  * Paint logo swatches on any SVG root (header or share lockup).
  * @param {ParentNode | null | undefined} root
  * @param {Array<{ colors?: { text?: string, bg?: string } }> | null | undefined} groups
- * @param {{ surface?: "modal" | "canvas", surfaceElement?: Element, textFill?: string }} [options]
+ * @param {{ surface?: "modal" | "canvas", surfaceElement?: Element, surfaceHex?: string, textFill?: string }} [options]
+ *   `surfaceHex` overrides the live surface token (for off-page renders like the share PNG).
  */
-export function paintLogoSwatches(root, groups, { surface = "canvas", surfaceElement, textFill } = {}) {
+export function paintLogoSwatches(
+  root,
+  groups,
+  { surface = "canvas", surfaceElement, surfaceHex, textFill } = {},
+) {
   if (!root || !Array.isArray(groups)) return;
 
   for (let i = 0; i < 4; i += 1) {
     const fill = resolveLogoSwatchFill(resolveGroupColors(groups[i]).bg, {
       surface,
       surfaceElement,
+      surfaceHex,
     });
     for (const swatch of swatchElementsForIndex(root, i)) {
       swatch.removeAttribute("class");

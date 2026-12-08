@@ -1,4 +1,5 @@
 import { resolveGroupColors } from "./groupColors.js";
+import { sampleNeedsSeparationAgainst } from "./colorSample.js";
 import { paintLogoSwatches } from "./logoSwatches.js";
 import { formatGuessCount } from "./solveSummary.js";
 
@@ -24,6 +25,10 @@ const COLS = 4;
 const TILE_GAP = 18;
 const TILE_RADIUS = 16;
 const TILE = (CONTENT_WIDTH - (COLS - 1) * TILE_GAP) / COLS;
+
+const SEPARATION_EDGE_WIDTH = 1;
+/** FG (#f0f0f0) at 18% alpha — mirrors dark-theme --color-separation-edge. */
+const SEPARATION_EDGE_COLOR = "rgba(240, 240, 240, 0.18)";
 
 const SHARE_LOGO_HREF = new URL("../share-logo.svg", import.meta.url).href;
 const PIXEL_RATIO = 2;
@@ -57,12 +62,32 @@ export function pickShareEmoji(n) {
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
+/**
+ * Inset 1px outline matching the modal’s `.color-sample--separated` border
+ * (text color at 18%, the dark-theme edge token — the PNG is always dark).
+ * @param {CanvasRenderingContext2D} ctx
+ */
+function strokeSeparationEdge(ctx, x, y, width, height, radius) {
+  const inset = SEPARATION_EDGE_WIDTH / 2;
+  ctx.save();
+  ctx.strokeStyle = SEPARATION_EDGE_COLOR;
+  ctx.lineWidth = SEPARATION_EDGE_WIDTH;
+  roundRectPath(ctx, x + inset, y + inset, width - inset * 2, height - inset * 2, radius - inset);
+  ctx.stroke();
+  ctx.restore();
+}
+
 /** @param {CanvasRenderingContext2D} ctx */
 function fillRoundRect(ctx, x, y, width, height, radius) {
+  roundRectPath(ctx, x, y, width, height, radius);
+  ctx.fill();
+}
+
+/** Begin a new rounded-rect path (no fill or stroke). @param {CanvasRenderingContext2D} ctx */
+function roundRectPath(ctx, x, y, width, height, radius) {
   if (typeof ctx.roundRect === "function") {
     ctx.beginPath();
     ctx.roundRect(x, y, width, height, radius);
-    ctx.fill();
     return;
   }
 
@@ -76,7 +101,6 @@ function fillRoundRect(ctx, x, y, width, height, radius) {
   ctx.lineTo(x + r, y + height);
   ctx.quadraticCurveTo(x, y, x + r, y);
   ctx.closePath();
-  ctx.fill();
 }
 
 /**
@@ -153,7 +177,7 @@ async function renderShareLogoImage(groups) {
     throw new Error("share-logo.svg has no <svg>");
   }
 
-  paintLogoSwatches(svg, groups, { surface: "canvas", textFill: FG });
+  paintLogoSwatches(svg, groups, { surfaceHex: PAGE_COLOR, textFill: FG });
   svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
 
   const blob = new Blob([new XMLSerializer().serializeToString(svg)], {
@@ -281,6 +305,9 @@ export async function renderGuessShareCanvas({ guesses, title = "", groups = [],
       const cellY = y + row * (TILE + TILE_GAP);
       ctx.fillStyle = fill;
       fillRoundRect(ctx, cellX, cellY, TILE, TILE, TILE_RADIUS);
+      if (sampleNeedsSeparationAgainst(fill, background)) {
+        strokeSeparationEdge(ctx, cellX, cellY, TILE, TILE, TILE_RADIUS);
+      }
     }
   }
 
