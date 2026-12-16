@@ -1,13 +1,35 @@
 import Hypher from "./vendor/hypher.js";
 import english from "./vendor/hyphenation.en-us.js";
 
-const hypher = new Hypher(english);
+/**
+ * Hand-checked breaks for puzzle-type words the patterns miss or get wrong
+ * (e.g. the patterns give MI·CROWAVE and nothing at all for SPAGHETTI).
+ * Mark breaks with “‧” (U+2027); case doesn’t matter. Breaks closer than
+ * LEFT_MIN / RIGHT_MIN to a word’s ends are still dropped.
+ */
+const TILE_EXCEPTIONS = [
+  "ba‧guette",
+  "be‧yon‧cé", // patterns would allow BEY- / ONCÉ
+  "hal‧low‧een",
+  "hy‧dran‧gea",
+  "mari‧gold",
+  "micro‧wave",
+  "moz‧za‧rel‧la",
+  "pine‧ap‧ple",
+  "sauce‧pan",
+  "show‧off",
+  "spa‧ghet‧ti",
+  "you‧tube",
+];
+
+const hypher = new Hypher({ ...english, exceptions: TILE_EXCEPTIONS.join(", ") });
 
 /** Skip hyphenating short tokens (LACE, ROSE, etc.). */
 const MIN_HYPHEN_WORD_LEN = 6;
 
-const LEFT_MIN = english.leftmin ?? 2;
-const RIGHT_MIN = english.rightmin ?? 3;
+/** Keep at least 3 letters before and after any added hyphen (no lone “AV-” or “BE-”). */
+const LEFT_MIN = 3;
+const RIGHT_MIN = 3;
 
 /**
  * Break tiers, in the order the fitter tries them:
@@ -70,6 +92,7 @@ export function getBreakCandidates(text, tier = "dictionary") {
       const fragments = hypher.hyphenate(word);
       for (let i = 0; i < fragments.length - 1; i += 1) {
         pos += fragments[i].length;
+        if (pos - start < LEFT_MIN || end - pos < RIGHT_MIN) continue;
         breaks.set(pos, { at: pos, kind: "syllable" });
       }
     }
@@ -170,10 +193,4 @@ export function planTileLineLayouts(text, maxLines = 4, tier = "dictionary") {
 
   if (layouts.length === 0) layouts.push([text]);
   return layouts;
-}
-
-/** Insert soft hyphens at syllable boundaries for display only. */
-export function insertSoftHyphens(text) {
-  if (text == null || text === "") return "";
-  return hypher.hyphenateText(String(text), MIN_HYPHEN_WORD_LEN);
 }
