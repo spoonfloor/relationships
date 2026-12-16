@@ -1,5 +1,5 @@
 import { formatDisplayText } from "./typography.js";
-import { planTileLineLayouts } from "./tileHyphenation.js";
+import { BREAK_TIERS, planTileLineLayouts } from "./tileHyphenation.js";
 
 /**
  * Tile text DOM contract:
@@ -8,6 +8,11 @@ import { planTileLineLayouts } from "./tileHyphenation.js";
  */
 const MIN_TILE_FONT_PX = 9;
 const TILE_FIT_STEP_PX = 0.5;
+/**
+ * How far text may shrink (as a share of its full size) on spaces and existing
+ * hyphens alone before a word gets broken with an added hyphen.
+ */
+const NATURAL_BREAK_MIN_SCALE = 0.85;
 const TILE_TEXT_CLASS = "tile-text";
 const TILE_LINE_CLASS = "tile-line";
 
@@ -112,14 +117,18 @@ function readTileSourceText(element) {
   return (element.textContent ?? "").replace(/\u00AD/g, "").replace(/-/g, "");
 }
 
-/** @param {HTMLElement} element @param {string} word */
-function findBestLayout(element, word) {
+/**
+ * @param {HTMLElement} element
+ * @param {string} word
+ * @param {import("./tileHyphenation.js").BreakTier} tier
+ */
+function findBestLayout(element, word, tier) {
   const { width, height: maxHeight } = readTileContentBox(element);
   if (maxHeight <= 0 || width <= 0) return null;
 
   const lineHeight = readTileLineHeightPx(element);
   const maxLines = Math.max(1, Math.floor(maxHeight / lineHeight));
-  const layouts = planTileLineLayouts(word, maxLines);
+  const layouts = planTileLineLayouts(word, maxLines, tier);
 
   for (const lines of layouts) {
     renderTileLines(element, lines);
@@ -146,7 +155,7 @@ export function resetTileTextFit(element) {
   }
 }
 
-/** Fit tile text: try balanced multi-line breaks at full size; shrink only as last resort. */
+/** Fit tile text: break at spaces first, then at syllables, then anywhere; shrink within each. */
 export function fitTileText(element) {
   const raw = readTileSourceText(element);
   if (!raw) {
@@ -162,23 +171,31 @@ export function fitTileText(element) {
   const { width, height: maxHeight } = readTileContentBox(element);
   if (maxHeight <= 0 || width <= 0) return;
 
-  let sizePx = parseFloat(getComputedStyle(element).fontSize);
-  /** @type {string[] | null} */
-  let bestLayout = null;
+  const fullSizePx = parseFloat(getComputedStyle(element).fontSize);
+  /** @type {{ lines: string[], sizePx: number } | null} */
+  let best = null;
 
-  while (sizePx >= MIN_TILE_FONT_PX) {
-    element.style.fontSize = `${sizePx}px`;
-    const layout = findBestLayout(element, word);
-    if (layout) {
-      bestLayout = layout;
-      break;
+  // Each tier tries every size from full down to its floor before the next
+  // tier gets a turn, so a slightly smaller unbroken word beats a hyphenated one.
+  for (const tier of BREAK_TIERS) {
+    const floorPx =
+      tier === "natural"
+        ? Math.max(MIN_TILE_FONT_PX, fullSizePx * NATURAL_BREAK_MIN_SCALE)
+        : MIN_TILE_FONT_PX;
+    for (let sizePx = fullSizePx; sizePx >= floorPx; sizePx -= TILE_FIT_STEP_PX) {
+      element.style.fontSize = `${sizePx}px`;
+      const lines = findBestLayout(element, word, tier);
+      if (lines) {
+        best = { lines, sizePx };
+        break;
+      }
     }
-    sizePx -= TILE_FIT_STEP_PX;
+    if (best) break;
   }
 
-  if (bestLayout) {
-    renderTileLines(element, bestLayout);
-    element.style.fontSize = `${sizePx}px`;
+  if (best) {
+    renderTileLines(element, best.lines);
+    element.style.fontSize = `${best.sizePx}px`;
   } else {
     // Too long even at the floor size: wrap freely and end in an ellipsis
     // rather than clipping mid-glyph.
