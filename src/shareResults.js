@@ -30,6 +30,18 @@ const SEPARATION_EDGE_WIDTH = 1;
 /** FG (#f0f0f0) at 18% alpha — mirrors dark-theme --color-separation-edge. */
 const SEPARATION_EDGE_COLOR = "rgba(240, 240, 240, 0.18)";
 
+/** Fixed, never the setter’s emoji or title: those could spoil the set. */
+export const SECRET_SHARE_EMOJI = "💪";
+const SECRET_LINE = `Found the secret set ${SECRET_SHARE_EMOJI}`;
+const SECRET_LINE_GAP = 10;
+const SECRET_TILE_EMOJI = "🤫";
+const SECRET_TILE_EMOJI_SCALE = 0.5;
+/**
+ * Apple’s 🤫 face circle sits 0.15em above the em-box middle; shifting the
+ * glyph down by that puts the circle in the tile’s geometric center.
+ */
+const SECRET_TILE_EMOJI_DROP = 0.15;
+
 const SHARE_LOGO_HREF = new URL("../share-logo.svg", import.meta.url).href;
 const PIXEL_RATIO = 2;
 
@@ -56,9 +68,16 @@ export function emojiPoolForGuesses(n) {
   return EMOJI_POOLS[EMOJI_POOLS.length - 1].emojis;
 }
 
-/** @param {number} n */
-export function pickShareEmoji(n) {
-  const pool = emojiPoolForGuesses(n);
+/**
+ * @param {number} n guess count
+ * @param {{ secretFound?: boolean }} [options] when the secret set was found,
+ *   skip the emoji its share line uses so it isn’t repeated
+ */
+export function pickShareEmoji(n, { secretFound = false } = {}) {
+  const fullPool = emojiPoolForGuesses(n);
+  const pool = secretFound
+    ? fullPool.filter((emoji) => emoji !== SECRET_SHARE_EMOJI)
+    : fullPool;
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
@@ -74,6 +93,20 @@ function strokeSeparationEdge(ctx, x, y, width, height, radius) {
   ctx.lineWidth = SEPARATION_EDGE_WIDTH;
   roundRectPath(ctx, x + inset, y + inset, width - inset * 2, height - inset * 2, radius - inset);
   ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * Center the 🤫 face circle (not the glyph box) on (cx, cy).
+ * @param {CanvasRenderingContext2D} ctx
+ */
+function drawSecretTileEmoji(ctx, cx, cy, tileSize) {
+  const size = tileSize * SECRET_TILE_EMOJI_SCALE;
+  ctx.save();
+  ctx.font = `${size}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(SECRET_TILE_EMOJI, cx, cy + size * SECRET_TILE_EMOJI_DROP);
   ctx.restore();
 }
 
@@ -199,7 +232,7 @@ async function renderShareLogoImage(groups) {
 }
 
 /**
- * @typedef {{ words: { colors?: { text?: string, bg?: string } }[] }[]} ShareGuesses
+ * @typedef {{ words: { colors?: { text?: string, bg?: string } }[], isSecret?: boolean }[]} ShareGuesses
  * @typedef {{
  *   guesses: ShareGuesses,
  *   title?: string,
@@ -218,7 +251,8 @@ export async function renderGuessShareCanvas({ guesses, title = "", groups = [],
   }
 
   const rowCount = guesses.length;
-  const resolvedEmoji = emoji ?? pickShareEmoji(rowCount);
+  const secretFound = guesses.some((guess) => guess.isSecret);
+  const resolvedEmoji = emoji ?? pickShareEmoji(rowCount, { secretFound });
   const countText = `Solved in ${formatGuessCount(rowCount)} ${resolvedEmoji}`;
 
   await Promise.all([
@@ -252,6 +286,7 @@ export async function renderGuessShareCanvas({ guesses, title = "", groups = [],
     (titleLines.length ? LOGO_GAP_BELOW + titleBlockHeight : 0) +
     COUNT_GAP_ABOVE +
     COUNT_SIZE * 1.3 +
+    (secretFound ? SECRET_LINE_GAP + COUNT_SIZE * 1.3 : 0) +
     GRID_GAP_ABOVE +
     gridHeight +
     OUTER_MARGIN;
@@ -292,6 +327,12 @@ export async function renderGuessShareCanvas({ guesses, title = "", groups = [],
   ctx.fillText(countText, x, y);
   y += COUNT_SIZE * 1.3;
 
+  if (secretFound) {
+    y += SECRET_LINE_GAP;
+    ctx.fillText(SECRET_LINE, x, y);
+    y += COUNT_SIZE * 1.3;
+  }
+
   y += GRID_GAP_ABOVE;
   for (let row = 0; row < rowCount; row++) {
     const guess = guesses[row];
@@ -307,6 +348,9 @@ export async function renderGuessShareCanvas({ guesses, title = "", groups = [],
       fillRoundRect(ctx, cellX, cellY, TILE, TILE, TILE_RADIUS);
       if (sampleNeedsSeparationAgainst(fill, background)) {
         strokeSeparationEdge(ctx, cellX, cellY, TILE, TILE, TILE_RADIUS);
+      }
+      if (guess.isSecret) {
+        drawSecretTileEmoji(ctx, cellX + TILE / 2, cellY + TILE / 2, TILE);
       }
     }
   }

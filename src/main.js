@@ -655,7 +655,9 @@ function initializePage(state, session, catalog) {
 
   /** Share and the win modal only appear once solved, so the count is final. */
   function getSolveEmoji() {
-    state.solveEmoji ??= pickShareEmoji(state.guesses.length);
+    state.solveEmoji ??= pickShareEmoji(state.guesses.length, {
+      secretFound: state.guesses.some((guess) => guess.isSecret),
+    });
     return state.solveEmoji;
   }
 
