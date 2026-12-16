@@ -114,7 +114,9 @@ function readTileLineHeightPx(element) {
 function readTileSourceText(element) {
   const stored = element.dataset.tileText;
   if (stored != null && stored !== "") return stored;
-  return (element.textContent ?? "").replace(/\u00AD/g, "").replace(/-/g, "");
+  // Only unfitted (plain) text gets here: fitting always stores data-tile-text,
+  // so any hyphen in this text is the writer\u2019s own and must be kept.
+  return (element.textContent ?? "").replace(/\u00AD/g, "");
 }
 
 /**

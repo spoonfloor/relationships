@@ -1,5 +1,5 @@
-import { formatDisplayText, setDisplayText } from "./display.js";
-import { insertSoftHyphens } from "./tileHyphenation.js";
+import { setDisplayText } from "./display.js";
+import { fitTileText } from "./tileText.js";
 import { openModal } from "./modal.js";
 import {
   SECRET_SET_SIZE,
@@ -91,8 +91,8 @@ export function openSecretSetPicker({ puzzle, onDone }) {
           const text = entry.text?.trim();
           cell.classList.toggle("secret-picker__cell--empty", !text);
           if (text) {
-            // Narrow cells: break long words at syllables, never mid-letter.
-            cell.textContent = insertSoftHyphens(formatDisplayText(text));
+            // Fitted with the board’s line breaking once the modal is laid out.
+            cell.dataset.tileText = text;
           } else {
             setDisplayText(cell, secretRefLabel(ref));
           }
@@ -114,6 +114,15 @@ export function openSecretSetPicker({ puzzle, onDone }) {
       });
 
       bodyEl.appendChild(listEl);
+
+      // Fits on first layout and again whenever the modal changes width.
+      new ResizeObserver(() => {
+        for (const row of cells) {
+          for (const cell of row) {
+            if (cell.dataset.tileText) fitTileText(cell);
+          }
+        }
+      }).observe(listEl);
     },
     actions: [
       {
